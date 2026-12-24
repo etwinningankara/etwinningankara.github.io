@@ -17,13 +17,22 @@ const GUIDE = [
     "Kayıt yoksa yeni okul kaydı adımlarını izleyin; aynı okulu ikinci kez kaydetmeyin."]],
 ];
 
+const POSTERS = [
+  ["esep-hesap-olusturma", "ESEP hesabı oluşturma", "Kayıttan eTwinning üyeliğine dört adım.", "ESEP hesap oluşturma afişi. Dört adım: EU Login hesabı, ESEP'e giriş ve hesap türü, eTwinning üyeliğini tamamlama, okul listede yoksa yapılacaklar. Adımlar yukarıda yazılı olarak da var."],
+  ["esep-okul-dogrulama", "Ankara için okul doğrulama", "E-postada yazılması gereken sekiz bilgi. Bu sayfadaki form e-postayı sizin için hazırlar.", "Ankara ESEP hesap ve okul doğrulama afişi. İstenen bilgiler: il, ilçe, okul adı, okul ID, öğretmenin adı soyadı, ESEP'e kayıtlı e-posta adresi, doğrulanacak okul ve açıklama. Gönderilecek adresler: etwinning.ankaramem@gmail.com ve etwinningankara06@gmail.com."],
+];
+
 export const verifyGuide = () => `<section class="guide" aria-labelledby="esepT">
   <div class="guide-head"><div><h2 id="esepT">ESEP hesabı oluşturma</h2>
     <p class="hint">Öğretmenler için adım adım kayıt rehberi. Hesabınız açıldıktan sonra okul doğrulama formunu doldurun.</p></div>
     ${esepLink("btn primary")}</div>
   <ol class="guide-steps">${GUIDE.map(([t, items]) => `<li><h3>${t}</h3><ol>${items.map(i => `<li>${i}</li>`).join("")}</ol></li>`).join("")}</ol>
   <p class="guide-last"><b>Son kontrol:</b> Profilinizi, okul bilgilerinizi ve eTwinning üyelik durumunuzu gözden geçirin.</p>
-</section>`;
+</section>
+<section class="gorseller" aria-labelledby="gorselT"><h2 id="gorselT">Paylaşılabilir görseller</h2>
+  <p class="hint">Okul gruplarında paylaşabilir ya da çıktısını panoya asabilirsiniz.</p>
+  <div class="gorsel-grid">${POSTERS.map(([f, t, d, alt]) => `<figure><a href="img/${f}.jpg" target="_blank" rel="noopener" aria-label="${t} görselini büyük aç (yeni sekmede)"><img src="img/${f}-kucuk.webp" alt="${alt}" width="760" height="760" loading="lazy"></a>
+    <figcaption><h3>${t}</h3><p>${d}</p><a class="btn ghost sm" href="img/${f}.jpg" download="${f}.jpg">Görseli indir</a></figcaption></figure>`).join("")}</div></section>`;
 
 export function mailText(f) {
   const rows = [["İl", f.il], ["İlçe", f.ilce], ["Okul adı", f.okul], ["Okul ID", f.okulid || "-"],
