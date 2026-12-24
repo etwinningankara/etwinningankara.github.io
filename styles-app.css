@@ -558,3 +558,11 @@ tr.bekler td { background: #FFF9EE; }
 .gorseller figure { margin: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-md); overflow: hidden; box-shadow: var(--shadow); }
 .gorseller figure > a { display: block; } .gorseller img { display: block; width: 100%; height: auto; }
 .gorseller figcaption { padding: 18px 20px 20px; border-top: 1px solid var(--rule); } .gorseller figcaption h3 { color: var(--navy); } .gorseller figcaption p { margin: 4px 0 14px; color: var(--muted); }
+
+/* form sayfalarında başlık panelde; tanıtım cümlesi süs metni */
+.intro-h { margin: 0; color: #fff; font-family: var(--display); font-weight: 700; letter-spacing: -0.015em; max-width: 19ch; font-size: clamp(2rem, 3.6vw, 3.1rem); line-height: 1.12; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+button.meet-pill { font: inherit; text-align: left; cursor: pointer; border-width: 1px; }
+.linklike { text-align: left; overflow-wrap: anywhere; }
+[tabindex="-1"]:focus { outline: none; }
+.panel h1 { font-size: 1.6rem; font-weight: 700; }

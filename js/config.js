@@ -19,6 +19,11 @@ export const BRIDGES = [
 export const LINE_COLORS = Array(8).fill("#1F4E9E"); // eTwinning mavisi: köprüler renkle değil adla ayrılır
 
 export const OTHER_CITIES = ["Kırşehir", "Artvin"];
+export const ILCELER = {
+  Ankara: BRIDGES.flat(2).sort((a, b) => a.localeCompare(b, "tr")),
+  Kırşehir: ["Merkez", "Akçakent", "Akpınar", "Boztepe", "Çiçekdağı", "Kaman", "Mucur"],
+  Artvin: ["Merkez", "Ardanuç", "Arhavi", "Borçka", "Hopa", "Kemalpaşa", "Murgul", "Şavşat", "Yusufeli"],
+};
 
 // eTwinning 2026/27–2027/28 yıllık teması: Geleceğe hazır okullar (Future-ready schools)
 export const THEME_TITLE = "Geleceğe hazır okullar";

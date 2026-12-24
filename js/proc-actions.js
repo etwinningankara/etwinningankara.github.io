@@ -1,5 +1,5 @@
 // Süreç işlemleri: başvuru değerlendirme, öneri durumu, proje aşaması, kurucu daveti, takvim, veri talepleri
-import { sb, D, byId, matchOf } from "./store.js";
+import { sb, D, byId, matchOf, trDate } from "./store.js";
 import { normTel } from "./validate.js";
 
 const ok = ({ error }) => { if (error) throw error; };
@@ -44,6 +44,12 @@ export async function procClick(d, toast) {
     const { data, error } = await sb.rpc("bildirim_dene"); if (error) throw error;
     toast(`Deneme postası istendi: ${data}`); return true;
   }
+  if (d.act === "newkey") { if (await newKey()) toast("Anahtar yenilendi. Şimdi kodu kopyalayıp betiği güncelleyin"); return true; }
+  if (d.kod) {
+    const { data, error } = await sb.rpc("takip_kodu_goster", { kisi: d.kod }); if (error) throw error;
+    if (data) byId(d.kod)._kod = data; else toast("Bu kaydın başvuru kodu yok");
+    return true;
+  }
   if (d.requestDone) {
     ok(await sb.from("kvkk_talepleri").update({ durum: "tamamlandi" }).eq("id", d.requestDone));
     D.requests.find(r => r.id === d.requestDone).durum = "tamamlandi"; toast("Talep tamamlandı"); return true;
@@ -55,6 +61,13 @@ export async function procChange(el, toast) {
   if (el.id === "listede") {
     ok(await sb.from("profiles").update({ listede: el.checked }).eq("user_id", D.profile.user_id));
     D.profile.listede = el.checked; toast(el.checked ? "Listede görünüyorsunuz" : "Listeden çıkarıldınız"); return true;
+  }
+  if (el.dataset.birim) {
+    if (!el.value) return true;
+    ok(await sb.from("profiles").update({ birim: el.value }).eq("user_id", el.dataset.birim));
+    D.profiles.find(p => p.user_id === el.dataset.birim).birim = el.value;
+    if (el.dataset.birim === D.profile.user_id) D.profile.birim = el.value;
+    toast("Temsilcilik güncellendi"); return true;
   }
   if (el.dataset.stage) { await person(el.dataset.stage, { asama: el.value }); toast("Proje aşaması güncellendi"); return true; }
   if (el.dataset.mstate) {
@@ -77,25 +90,29 @@ export async function submitProject(id, f) {
 export async function submitEvent(f) {
   if (!f.baslik.trim() || !f.baslar) throw new Error("Etkinlik adını ve tarihini yazın.");
   if (f.baglanti && !f.baglanti.startsWith("https://")) throw new Error("Bağlantı https:// ile başlamalı.");
-  const { data, error } = await sb.from("etkinlikler").insert({ baslik: f.baslik.trim(), baslar: new Date(f.baslar).toISOString(),
+  const { data, error } = await sb.from("etkinlikler").insert({ baslik: f.baslik.trim(), baslar: trDate(f.baslar).toISOString(),
     aciklama: f.aciklama.trim() || null, yer: f.yer.trim() || null, baglanti: f.baglanti.trim() || null }).select().single();
   if (error) throw error;
   D.events = [...D.events, data].sort((a, b) => a.baslar.localeCompare(b.baslar));
 }
 
 export async function submitRequest(f) {
-  ok(await sb.from("kvkk_talepleri").insert({ ad: f.ad.trim(), tel: normTel(f.tel), tur: f.tur, aciklama: f.aciklama.trim() || null }));
+  ok(await sb.from("kvkk_talepleri").insert({ ad: f.ad.trim(), tel: normTel(f.tel), tur: f.tur, aciklama: f.aciklama.trim() || null, kod: f.kod.trim() || null }));
 }
 
 export async function submitSource(f) {
-  if (f.baglanti && !f.baglanti.startsWith("https://")) throw new Error("Bağlantı https:// ile başlamalı.");
-  if (f.tur === "video" && !f.baglanti) throw new Error("Videonun bağlantısını yazın.");
+  if (!f.baglanti.startsWith("https://")) throw new Error("https:// ile başlayan bir bağlantı yazın.");
   const { data, error } = await sb.from("kaynaklar").insert({ tur: f.tur, baslik: f.baslik.trim(), aciklama: f.aciklama.trim() || null,
     baglanti: f.baglanti.trim() || null, sira: D.sources.filter(k => k.tur === f.tur).length }).select().single();
   if (error) throw error;
   D.sources.push(data);
 }
 
+export async function newKey() {
+  if (!confirm("Yeni anahtar üretilecek. Betiği yeni kodla güncelleyene kadar hiçbir posta gitmez: yeni temsilciler hesabını doğrulayamaz, şifre yenilenemez. Devam edilsin mi?")) return false;
+  const k = [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, "0")).join("");
+  ok(await sb.from("ayarlar").update({ bildirim_anahtar: k }).eq("id", true)); D.settings.bildirim_anahtar = k; return true;
+}
 export async function saveKey(k) {
   if (D.settings?.bildirim_anahtar) return;
   const row = { id: true, bildirim_url: null, bildirim_anahtar: k };

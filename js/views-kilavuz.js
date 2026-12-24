@@ -16,7 +16,7 @@ export const vGuide = () => `
   ${isAdmin() ? block("Yönetici için", "Hesaplar, veri talepleri ve ayarlar sizin sorumluluğunuzda.", [
     ["Yeni hesapları onaylayın", "Kişiyi tanıdığınızdan emin olun, sonra durumunu seçin. Onaydan önce hiçbir öğretmen bilgisi görünmez.", go("yonetim", "Temsilcileri aç")],
     ["Doğru yetkiyi verin", "İlçe temsilcisine Temsilci, il düzeyinde izleyecek kişiye İl koordinatörü seçin. Yönetici yetkisi kayıt silebilir; en az kişiye verin."],
-    ["Veri taleplerini yanıtlayın", "Silme ve düzeltme talepleri İl panelinin en altına düşer. KVKK'ya göre en geç 30 gün içinde sonuçlandırın."],
+    ["Veri taleplerini yanıtlayın", "Silme ve düzeltme talepleri İl panelinin en altına düşer. Kodla doğrulanmamış bir silme talebinde önce kayıtlı numarayı arayıp teyit edin. KVKK'ya göre en geç 30 gün içinde sonuçlandırın."],
     ["Görevi biten hesabı kapatın", "Durumunu Reddedildi yaptığınızda kişi listeleri artık göremez."],
   ]) : ""}
   ${block("Temsilci için", "Bir başvurunun projeye dönüşmesi beş adım sürer.", [

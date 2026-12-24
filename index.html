@@ -2,6 +2,8 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src https://mcndevsxktnrmaeujufu.supabase.co wss://mcndevsxktnrmaeujufu.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Destek Köprüsü · eTwinning Ankara</title>
 <meta name="description" content="Ankara eTwinning ortaokul ve lise destek köprüleri: proje kurucuları ile projeye katılmak isteyen öğretmenleri buluşturur.">
@@ -12,20 +14,23 @@
 <meta property="og:description" content="Proje kuran öğretmenle projeye katılmak isteyen öğretmeni buluşturuyoruz. Ankara, Kırşehir ve Artvin.">
 <meta property="og:url" content="https://etwinningankara.github.io/">
 <meta property="og:image" content="https://etwinningankara.github.io/img/paylasim.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#16306E">
+<link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" type="image/png" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400..700&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/lexend-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/atkinson-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="styles-app.css">
 </head>
 <body>
+<noscript><style>.loading { display: none; } .noscript { padding: 48px 24px; text-align: center; font-size: 1.15rem; }</style><p class="noscript">Bu sitenin çalışması için tarayıcınızda JavaScript açık olmalı.</p></noscript>
 <div id="app"><div class="loading" role="status">Köprü açılıyor…</div></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<noscript>Bu sitenin çalışması için JavaScript gerekir.</noscript>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+<script src="js/vendor/supabase-2.120.1.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

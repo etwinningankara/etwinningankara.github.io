@@ -1,13 +1,13 @@
 // ESEP hesap rehberi ve okul doğrulama formu
-import { esc, units } from "./store.js";
-import { OTHER_CITIES, ESEP_URL, VERIFY_TO } from "./config.js";
-import { publicShell, esepLink } from "./views-public.js";
+import { esc } from "./store.js";
+import { ESEP_URL, VERIFY_TO } from "./config.js";
+import { publicShell, esepLink, ilIlce } from "./views-public.js";
 
 // Ankara il koordinatörlüğü adresleri; diğer iller kendi koordinatörlüğüne gönderir
 const toFor = il => il.trim().toLocaleLowerCase("tr") === "ankara" ? VERIFY_TO : [];
 
 const GUIDE = [
-  ["EU Login hesabı açın", [`<a href="${ESEP_URL}" target="_blank" rel="noopener">school-education.ec.europa.eu</a> adresine girin.`,
+  ["EU Login hesabı açın", [`<a href="${ESEP_URL}" target="_blank" rel="noopener noreferrer">school-education.ec.europa.eu</a> adresine girin.`,
     "<b>Create account</b> ile hesap oluşturun; hesabınız varsa giriş yapın.", "E-postanıza gelen bağlantıyla şifrenizi belirleyin."]],
   ["ESEP'e girin, hesap türünü seçin", ["E-posta adresiniz ve şifrenizle giriş yapın.",
     "Öğretmen ya da okul yöneticisiyseniz eTwinning hesap türünü seçin."]],
@@ -31,7 +31,7 @@ export const verifyGuide = () => `<section class="guide" aria-labelledby="esepT"
 </section>
 <section class="gorseller" aria-labelledby="gorselT"><h2 id="gorselT">Paylaşılabilir görseller</h2>
   <p class="hint">Okul gruplarında paylaşabilir ya da çıktısını panoya asabilirsiniz.</p>
-  <div class="gorsel-grid">${POSTERS.map(([f, t, d, alt]) => `<figure><a href="img/${f}.jpg" target="_blank" rel="noopener" aria-label="${t} görselini büyük aç (yeni sekmede)"><img src="img/${f}-kucuk.webp" alt="${alt}" width="760" height="760" loading="lazy"></a>
+  <div class="gorsel-grid">${POSTERS.map(([f, t, d, alt]) => `<figure><a href="img/${f}.jpg" target="_blank" rel="noopener noreferrer" aria-label="${t} görselini büyük aç (yeni sekmede)"><img src="img/${f}-kucuk.webp" alt="${alt}" width="760" height="760" loading="lazy"></a>
     <figcaption><h3>${t}</h3><p>${d}</p><a class="btn ghost sm" href="img/${f}.jpg" download="${f}.jpg">Görseli indir</a></figcaption></figure>`).join("")}</div></section>`;
 
 export function mailText(f) {
@@ -60,9 +60,7 @@ export function viewVerify(mail = null) {
       <fieldset class="choice"><legend>Durumunuz</legend>
         <label><input type="radio" name="durum" value="ESEP'e yeni kayıt oldum" checked><span>ESEP'e yeni kayıt oldum</span></label>
         <label><input type="radio" name="durum" value="Okulumu değiştirdim"><span>Okulumu değiştirdim</span></label></fieldset>
-      <div class="two"><label>İl<select name="il" required>${["Ankara", ...OTHER_CITIES].map(i => `<option>${i}</option>`).join("")}</select></label>
-      <label>İlçe<input name="ilce" required list="ilceList" autocomplete="off"></label></div>
-      <datalist id="ilceList">${units().filter(u => u.il === "Ankara").flatMap(u => u.ilceler || []).map(i => `<option>${esc(i)}</option>`).join("")}</datalist>
+      ${ilIlce}
       <label>Okul adı<input name="okul" required maxlength="160"></label>
       <label>Okul ID<input name="okulid" inputmode="numeric" maxlength="20" autocomplete="off">
         <small>Okulunuzun ESEP'teki kimlik numarası. Bilmiyorsanız boş bırakın.</small></label>

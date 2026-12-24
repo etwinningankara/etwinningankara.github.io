@@ -4,14 +4,18 @@ export const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 // Uygulama durumu. Kalıcı veriler veritabanında; burada sadece arayüz tercihleri.
 const PREF = "kopru-pref-v1";
+const readPref = () => { try { const v = JSON.parse(localStorage.getItem(PREF) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
 export const S = Object.assign({
   unit: null, kademe: "Ortaokul", kapsam: "kopru", tab: "projeler", showTel: false, aday: "kopru",
-}, JSON.parse(localStorage.getItem(PREF) || "{}"));
+}, readPref());
 // Panel her zaman tek kademeyi gösterir: Ortaokul ya da Lise
 if (!["Ortaokul", "Lise"].includes(S.kademe)) S.kademe = "Ortaokul";
 if (S.tab === "ogretmenler") S.tab = "projeler";
-export const savePref = () => localStorage.setItem(PREF, JSON.stringify(
-  { unit: S.unit, kademe: S.kademe, kapsam: S.kapsam, tab: S.tab, showTel: S.showTel, aday: S.aday }));
+export const savePref = () => { try { localStorage.setItem(PREF, JSON.stringify(
+  { unit: S.unit, kademe: S.kademe, kapsam: S.kapsam, tab: S.tab, showTel: S.showTel, aday: S.aday })); } catch { /* depolama kapalı olabilir */ } };
+// Bütün saatler Türkiye saatidir; bilgisayarın saat dilimi sonucu değiştirmez
+export const TZ = "Europe/Istanbul";
+export const trDate = v => new Date(typeof v === "string" && /T\d\d:\d\d$/.test(v) ? v + ":00+03:00" : v);
 
 export const D = { session: null, profile: null, people: [], matches: [], team: [], profiles: [], meetings: [], slots: [], votes: [], events: [], requests: [], sources: [], settings: null, loaded: false };
 
@@ -32,7 +36,21 @@ export function units() {
   return list;
 }
 export const unitByKey = k => units().find(u => u.key === k);
-export const myUnit = () => unitByKey(S.unit) || unitByKey(D.profile?.birim) || units()[15];
+// Görev alanı: temsilci köprüsünü, il koordinatörü ilini, yönetici hepsini görür. Asıl sınır veritabanındadır.
+export function visibleUnits() {
+  const all = units(), own = unitByKey(D.profile?.birim);
+  if (isAdmin()) return all;
+  if (seesProvince()) { const il = own ? own.il : String(D.profile.birim || "").replace(/ İl Koordinatörlüğü$/, ""); return all.filter(u => u.il === il); }
+  return own ? bridgeUnits(own) : [];
+}
+// Seçilebilecek kapsamlar, dardan genişe
+export const scopes = () => [["ilce", "İlçem"], ["kopru", "Köprüm"], ...(seesProvince() ? [["il", "Tüm il"]] : []), ...(isAdmin() ? [["hepsi", "Herkes"]] : [])];
+export function fixScope() {
+  const ok = scopes().map(x => x[0]);
+  if (!ok.includes(S.kapsam)) S.kapsam = "kopru";
+  if (!ok.includes(S.aday)) S.aday = "kopru";
+}
+export const myUnit = () => { const v = visibleUnits(); return v.find(u => u.key === S.unit) || v.find(u => u.key === D.profile?.birim) || v[0] || units()[15]; };
 export const inUnit = (p, u) => p.il === u.il && (!u.ilceler || u.ilceler.includes(p.ilce));
 export const unitOf = p => units().find(u => inUnit(p, u));
 export const bridgeUnits = u => u.bridge === null ? [u] : BRIDGES[u.bridge].map(x => unitByKey(unitName(x)));
@@ -101,9 +119,11 @@ export async function loadProfile() {
   D.profile = data;
 }
 
+// Başvuru kodu bu listeye bilerek alınmaz
+const PEOPLE = "id,tur,kademe,il,ilce,ad,tel,eposta,esep,okul,brans,deneyim,katilim,kaynak,onayli,created_at,konu,tema,kurucu_once,ortak,ortak_durum,yas_grubu,proje_dili,baslangic,kontenjan,asama,basvuru_durum,durum_notu,ilk_temas_at,kurucu_davet,ilce_tahmin,istenen_proje,vitrin,vitrin_baslik,vitrin_metin";
 export async function loadAll() {
   const [people, matches, team, profiles, meetings, slots, votes, events, requests, sources, settings] = await Promise.all([
-    all(sb.from("people").select("*").order("ad")),
+    all(sb.from("people").select(PEOPLE).order("ad")),
     all(sb.from("matches").select("*")),
     all(sb.from("team").select("*")),
     all(sb.from("profiles").select("user_id,email,ad,birim,rol,toplanti,listede,created_at").order("created_at")),
@@ -116,6 +136,7 @@ export async function loadAll() {
     isAdmin() ? all(sb.from("ayarlar").select("*")) : [],
   ]);
   Object.assign(D, { people, matches, team, profiles, meetings, slots, votes, events, requests, sources, settings: settings[0] || null, loaded: true });
+  fixScope();
 }
 
 // ---------- toplantılar ----------

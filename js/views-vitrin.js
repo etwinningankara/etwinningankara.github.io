@@ -10,7 +10,8 @@ const month = v => /^\d{4}-\d{2}$/.test(v || "") ? new Date(v + "-15").toLocaleD
 export const left = p => Math.max(0, p.kontenjan - p.dolu);
 export const titleOf = p => p.baslik || themeName(p.tema) || "eTwinning projesi";
 
-export function card(p) {
+export function card(row) {
+  const yer = n => Math.min(6, Math.max(0, Math.trunc(+n) || 0)), p = { ...row, kontenjan: yer(row.kontenjan), dolu: yer(row.dolu) };
   const l = left(p), info = [p.yas_grubu, p.proje_dili, month(p.baslangic) && `${month(p.baslangic)} başlangıçlı`].filter(Boolean);
   return `<li class="v-card ${p.kademe === "Lise" ? "lise" : ""}">
     <div class="v-top">${themeIcon(p.tema || "fen")}<span>${esc(p.kademe)}<small>${esc(p.ilce)}, ${esc(p.il)}</small></span></div>

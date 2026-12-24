@@ -107,7 +107,7 @@ const toolList = () => `<section id="web" class="msec"><h2 class="sec-t">Web ara
   <div class="table-wrap"><table><thead><tr><th>Araç</th><th>Ne için?</th><th>Öğrenciyle kullanırken</th></tr></thead><tbody>${TOOLS.map(t => `<tr><td><b>${t[0]}</b></td><td>${t[1]}</td><td>${t[2]}</td></tr>`).join("")}</tbody></table></div></section>`;
 
 // ---------- Kaynaklar ----------
-export const resCard = (k, extra = "") => `<li class="res"><h3>${esc(k.baslik)}</h3>${k.aciklama ? `<p>${esc(k.aciklama)}</p>` : ""}<div class="row">${/^https:\/\//.test(k.baglanti || "") ? `<a class="btn ghost sm" href="${esc(k.baglanti)}" target="_blank" rel="noopener">${k.tur === "video" ? "Videoyu izle" : "Projeyi aç"}</a>` : ""}${extra}</div></li>`;
+export const resCard = (k, extra = "") => `<li class="res"><h3>${esc(k.baslik)}</h3>${k.aciklama ? `<p>${esc(k.aciklama)}</p>` : ""}<div class="row">${/^https:\/\//.test(k.baglanti || "") ? `<a class="btn ghost sm" href="${esc(k.baglanti)}" target="_blank" rel="noopener noreferrer">${k.tur === "video" ? "Videoyu izle" : "Projeyi aç"}</a>` : ""}${extra}</div></li>`;
 const resSec = (id, title, hint, tur) => { const l = (A.kaynak || []).filter(k => k.tur === tur);
   return l.length ? `<section id="${id}" class="msec"><h2 class="sec-t">${title}</h2><p class="hint">${hint}</p><ul class="res-list">${l.map(k => resCard(k)).join("")}</ul></section>` : ""; };
 const mentors = () => { if (!A.mentor.length) return "";
@@ -128,7 +128,7 @@ export function updateTools(what) {
   const $ = id => document.getElementById(id);
   if ((!what || what === "ilanForm") && $("ilanForm")) $("ilanOut").value = adText($("ilanForm"));
   if ((!what || what === "qlForm") && $("qlForm")) $("qlOut").innerHTML = qlResult($("qlForm"));
-  if (what === "izin") { A.izinDil = $("izinDil").value; $("izinOut").innerHTML = permPaper($("izinProje").value.trim(), $("izinOkul").value.trim()); }
+  if (what === "izin") { A.izinDil = $("izinDil").value === "en" ? "en" : "tr"; $("izinOut").innerHTML = permPaper($("izinProje").value.trim(), $("izinOkul").value.trim()); }
 }
 
 // ---------- Başvuru durumu ----------
@@ -145,7 +145,7 @@ const STATUS = {
   ret: ["Yeni bir proje aranıyor", "Önerilen projeye katılmadınız. Temsilciniz başka bir proje önerebilir.", 2],
 };
 export const viewStatus = r => page("Başvurum ne durumda?", "Başvuru kodunuzu ve telefonunuzun son dört hanesini yazın.", `<div class="status-grid">
-  <form id="durumForm" class="stack panel-box"><label>Başvuru kodu<input name="kod" required maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="ABCD-2345"></label>
+  <form id="durumForm" class="stack panel-box" novalidate><label>Başvuru kodu<input name="kod" required maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="ABCD-2345"></label>
     <label>Telefonunuzun son 4 hanesi<input name="son4" required inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off"></label>
     <button class="btn primary" type="submit">Durumu göster</button><small class="muted">Kodu bulamıyorsanız ilçe temsilcinize sorun; başvuru kaydınızda görünür.</small></form>
   <div aria-live="polite">${!r ? "" : !r.durum ? `<div class="empty"><h3>Başvuru bulunamadı</h3><p>Kodu ve telefonunuzun son dört hanesini kontrol edin.</p></div>` : statusCard(r)}</div></div>`);

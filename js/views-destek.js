@@ -9,13 +9,13 @@ export const E = { list: null }; // herkese açık etkinlikler; null = yükleniy
 export const page = (title, lede, body) => `<div class="public">${skip}
   <div class="hero-band slim">${topbar()}
     <div class="slim-head"><h1>${title}</h1><p>${lede}</p></div></div>
-  <div class="explain" id="icerik" tabindex="-1">${body}</div>${publicFoot()}</div>`;
+  <main class="explain" id="icerik" tabindex="-1">${body}</main>${publicFoot()}</div>`;
 
 const when = iso => new Date(iso).toLocaleString("tr-TR", { day: "numeric", month: "long", weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
 export const upcoming = list => list.filter(e => new Date(e.baslar).getTime() > Date.now() - 2 * 36e5);
 export const eventCard = (e, extra = "") => `<li class="event"><div class="ev-date">${esc(when(e.baslar))}</div>
   <div><b>${esc(e.baslik)}</b>${e.aciklama ? `<p>${esc(e.aciklama)}</p>` : ""}${e.yer ? `<p class="muted">Yer: ${esc(e.yer)}</p>` : ""}</div>
-  <div class="row">${/^https:\/\//.test(e.baglanti || "") ? `<a class="btn ghost sm" href="${esc(e.baglanti)}" target="_blank" rel="noopener">Bağlantıyı aç</a>` : ""}${extra}</div></li>`;
+  <div class="row">${/^https:\/\//.test(e.baglanti || "") ? `<a class="btn ghost sm" href="${esc(e.baglanti)}" target="_blank" rel="noopener noreferrer">Bağlantıyı aç</a>` : ""}${extra}</div></li>`;
 
 function calendar() {
   if (E.list === null) return `<p class="muted">Takvim yükleniyor…</p>`;
@@ -86,8 +86,8 @@ export const viewKvkk = (sent = false) => page("Kişisel verileriniz", "Başvuru
     <h3>İletişim</h3><p>Sorularınız için eTwinning Ankara il koordinatörlüğüne ${mails} adreslerinden ulaşabilirsiniz.</p>
     <h3>Hangi bilgileri alıyoruz?</h3><p>Ad soyad, telefon, e-posta, il, ilçe, okul, kademe, branş, eTwinning deneyimi, ESEP üyelik durumu ve proje kuracaksanız proje bilgileri. Öğrenci bilgisi istemiyoruz; lütfen yazmayın.</p>
     <h3>Neden alıyoruz?</h3><p>Proje kuran öğretmenlerle projeye katılmak isteyenleri buluşturmak, sizinle iletişime geçmek ve mentör desteğini planlamak için. Bilgiler formu kendi isteğinizle doldurmanız ve onay vermenizle elektronik ortamda toplanır.</p>
-    <h3>Kimler görür?</h3><p>Ankara, Kırşehir ve Artvin köprülerinde görevli, hesabı onaylanmış temsilciler ve site yöneticisi. Eşleştirildiğinizde adınız ve okulunuz proje kurucusuyla da paylaşılabilir. Kişisel bilgileriniz sitede herkese açık yayımlanmaz. Proje kuruyorsanız ve izin verirseniz projenizin konusu, kademesi, ili ve ilçesi vitrinde adınız ve okulunuz olmadan görünür; izninizi istediğiniz zaman geri alabilirsiniz.</p>
-    <h3>Nerede tutulur?</h3><p>Bilgiler, Supabase hizmetinin Almanya'daki (Frankfurt) sunucularında saklanır; yani yurt dışında tutulur.</p>
+    <h3>Kimler görür?</h3><p>Kendi köprünüzde ya da ilinizde görevli, hesabı onaylanmış temsilciler, il koordinatörünüz ve site yöneticisi. Başka bir köprüdeki projeye başvurur ya da önerilirseniz o köprünün temsilcileri de görür. Eşleştirildiğinizde adınız ve okulunuz proje kurucusuyla da paylaşılabilir. Kişisel bilgileriniz sitede herkese açık yayımlanmaz. Proje kuruyorsanız ve izin verirseniz projenizin konusu, kademesi, ili ve ilçesi vitrinde adınız ve okulunuz olmadan görünür; izninizi istediğiniz zaman geri alabilirsiniz.</p>
+    <h3>Nerede tutulur?</h3><p>Bilgiler, Supabase hizmetinin Almanya'daki (Frankfurt) sunucularında saklanır; yani yurt dışında tutulur. Temsilcilere giden "yeni başvuru" postaları Google (Gmail) üzerinden gönderilir; bu postalarda adınız ve telefonunuz yer almaz. Temsilciniz sizinle WhatsApp üzerinden iletişim kurabilir; istemezseniz ona söylemeniz yeterlidir. Site sayfaları GitHub üzerinde yayımlanır.</p>
     <h3>Ne kadar saklanır?</h3><p>Kayıtlar her eğitim öğretim yılının sonunda gözden geçirilir, artık gerekmeyenler silinir. Daha önce silinmesini istediğinizde aşağıdaki formu kullanabilirsiniz.</p>
     <h3>Haklarınız</h3><p>KVKK'nın 11. maddesine göre verilerinizin işlenip işlenmediğini öğrenebilir, bilgi isteyebilir, düzeltilmesini ya da silinmesini talep edebilir ve onayınızı geri çekebilirsiniz.</p>
   </section>
@@ -97,5 +97,6 @@ export const viewKvkk = (sent = false) => page("Kişisel verileriniz", "Başvuru
       <label>Talebiniz<select name="tur"><option value="silme">Bilgilerimin silinmesini istiyorum</option><option value="duzeltme">Bilgilerimi düzeltmek istiyorum</option><option value="bilgi">Hangi bilgilerimin tutulduğunu öğrenmek istiyorum</option></select></label>
       <div class="two"><label>Adınız soyadınız<input name="ad" required autocomplete="name"></label>
       <label>Başvurudaki telefonunuz<input name="tel" type="tel" required inputmode="tel" maxlength="14" placeholder="05xx xxx xx xx" autocomplete="tel"></label></div>
+      <label>Başvuru kodunuz (varsa)<input name="kod" maxlength="9" autocapitalize="characters" autocomplete="off" placeholder="ABCD-2345"><small>Kodu yazarsanız talebiniz daha hızlı sonuçlanır. Yazmazsanız kaydı değiştirmeden önce sizi arayıp teyit ederiz.</small></label>
       <label>Açıklama<textarea name="aciklama" rows="3" maxlength="600"></textarea></label>
       <button class="btn primary" type="submit">Talebi gönder</button></form>`}</section>`);

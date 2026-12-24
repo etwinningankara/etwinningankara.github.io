@@ -1,13 +1,14 @@
 import {
   S, D, esc, expTxt, trCmp, units, myUnit, bridgeUnits, inScope, kademeOk, unitOf, inUnit,
   founders, teachers, pending, myTeam, inMyTeam, matchesOf, candidates, isAdmin, seesProvince, unitByKey, byId, teamState, teamSummary,
-  rejected, seats, matchOf, placedIn, meetingForUnit,
+  rejected, seats, matchOf, placedIn, meetingForUnit, visibleUnits, scopes,
 } from "./store.js";
 import { bridgeView } from "./map.js";
-import { brand, skip, opts, monthOpts } from "./views-public.js";
+import { brand, skip, opts, monthOpts, birimOptions } from "./views-public.js";
 import { vMeetings, meetingStatus, longTxt, timeTxt, countdown } from "./views-meet.js";
 import { icon, avatar, expBars, board } from "./ui.js";
 import { nextBridgeMeeting, finalSlot } from "./store.js";
+import { V, titleOf } from "./views-vitrin.js";
 import { themeName, THEMES, STAGES, MATCH_STATES, ESEP_STATES, PARTNER_STATES, AGE_GROUPS, LANGS, label } from "./config.js";
 import { vIl } from "./views-il.js";
 import { vGuide } from "./views-kilavuz.js";
@@ -20,7 +21,7 @@ const seg = (key, opts) => `<div class="seg" role="group">${opts.map(([v, t]) =>
   `<button data-seg="${key}" data-v="${v}" aria-pressed="${S[key] === v}">${t}</button>`).join("")}</div>`;
 // WhatsApp bağlantısı: mesaj hazır gelir, göndermek temsilciye kalır
 const wa = (p, text, cls = "ghost", t = "WhatsApp") => { const d = normTel(p.tel);
-  return /^05\d{9}$/.test(d) ? `<a class="btn sm ${cls}" href="https://wa.me/9${d}?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">${t}</a>` : ""; };
+  return /^05\d{9}$/.test(d) ? `<a class="btn sm ${cls}" href="https://wa.me/9${d}?text=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer">${t}</a>` : ""; };
 const hi = p => `Merhaba ${String(p.ad).trim().split(/\s+/)[0]} Hocam, ben ${D.profile.ad || "eTwinning temsilciniz"}, eTwinning Destek Köprüsü ${myUnit().key} temsilcisiyim.`;
 const msgFounder = p => `${hi(p)} eTwinning deneyiminiz çok değerli. Köprülerimizde projeye katılmak isteyen çok sayıda öğretmen var, ancak proje kurucusu az. Yeni bir projenin kurucusu olmak ister misiniz? Ortak bulma ve ESEP adımlarında yanınızdayız.`;
 const msgOffer = (p, pr) => `${hi(p)} Size uygun bir eTwinning projesi var. Konu: ${String(pr.konu || "belirlenecek").slice(0, 200)}. Kurucu: ${pr.ad}, ${pr.okul}. Katılmak ister misiniz?`;
@@ -65,7 +66,7 @@ export function viewApp() {
       <div class="page-head">
         <div>${cur === "projeler" ? `<h2>${TITLES[cur][0]}</h2>` : `<h1>${TITLES[cur][0]}</h1>`}<p>${TITLES[cur][1]}</p></div>
         ${cur === "ekip" || cur === "toplanti" ? unitPick(u, "Temsilcilik") : ""}
-        ${cur === "projeler" ? `<div class="filters">${seg("kapsam", [["ilce", "İlçem"], ["kopru", "Köprüm"], ["il", "Tüm il"], ["hepsi", "Herkes"]])}</div>` : ""}
+        ${cur === "projeler" ? `<div class="filters">${seg("kapsam", scopes())}</div>` : ""}
       </div>
       <main class="content" id="icerik" tabindex="-1">${view()}</main>
     </div>
@@ -91,8 +92,7 @@ function stats(u) {
 }
 
 const unitPick = (u, t) => `<label class="unit-pick">${t}
-        <select id="unit">${["Ankara", "Diğer iller"].map(g => `<optgroup label="${g}">${units()
-          .filter(x => (x.il === "Ankara") === (g === "Ankara")).map(x => `<option ${x.key === u.key ? "selected" : ""}>${esc(x.key)}</option>`).join("")}</optgroup>`).join("")}</select></label>`;
+        <select id="unit">${["Ankara", "Diğer iller"].map(g => [g, visibleUnits().filter(x => (x.il === "Ankara") === (g === "Ankara"))]).filter(x => x[1].length).map(([g, l]) => `<optgroup label="${g}">${l.map(x => `<option ${x.key === u.key ? "selected" : ""}>${esc(x.key)}</option>`).join("")}</optgroup>`).join("")}</select></label>`;
 function hero(u) {
   const bu = bridgeUnits(u);
   const f = founders().filter(p => kademeOk(p) && bu.some(b => inUnit(p, b))).length;
@@ -146,7 +146,7 @@ function empty(title, body) { return `<div class="empty"><svg viewBox="0 0 120 4
 function vProjects() {
   const list = founders().filter(p => kademeOk(p) && inScope(p)).sort((a, b) => trCmp(a.ilce, b.ilce));
   if (!list.length) return empty("Bu kapsamda proje kurucusu yok",
-    `Kapsamı genişletin ya da <a href="#" data-goto="potansiyel">kurucu olabilecek deneyimli öğretmenlere</a> bakın.`);
+    `Kapsamı genişletin ya da <button type="button" class="linklike" data-goto="potansiyel">kurucu olabilecek deneyimli öğretmenlere</button> bakın.`);
   return `<div class="projects">${list.map(pr => {
     const c = candidates(pr), m = matchesOf(pr.id);
     const st = seats(pr), open = c.filter(x => !placedIn(x.p.id, pr.id)).length;
@@ -186,7 +186,7 @@ const stateSel = m => `<select class="mstate ${m.durum}" data-mstate="${esc(m.pe
 // Proje bilgilerini düzenleme; katılımcı bir öğretmeni kurucu yapmak için de kullanılır
 export function vProjectForm(id) {
   const p = byId(id), making = p.tur !== "kurucu";
-  const sel = (list, v) => `<option value="">Belirtilmedi</option>${list.map(a => `<option ${a === v ? "selected" : ""}>${a}</option>`).join("")}`;
+  const sel = (list, v) => `<option value="">Belirtilmedi</option>${list.map(a => `<option ${a === v ? "selected" : ""}>${esc(a)}</option>`).join("")}`;
   return `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div class="sheet-head"><div><h2 id="sheetTitle">${making ? "Kurucu olarak kaydet" : "Projeyi düzenle"}</h2><p class="hint">${esc(p.ad)}, ${esc(p.okul)}</p>
       ${making ? `<p class="hint">Öğretmen kabul ettiyse proje bilgilerini girin. Katılımcı listesinden kurucu listesine geçer.</p>` : ""}</div>
@@ -213,7 +213,7 @@ export function vCandidates(pid) {
     <div class="sheet-head"><div><h2 id="sheetTitle">Bu projeye uygun öğretmenler</h2>
       <p class="hint">${esc((pr.konu || "").slice(0, 110))}${(pr.konu || "").length > 110 ? "…" : ""}</p>
       <p class="hint">${esc(pr.kademe)} öğretmenleri. Önce kurucunun ilçesindekiler, sonra diğerleri; deneyime göre sıralı.</p>
-      ${seg("aday", [["kopru", "Köprüsünden"], ["il", "Tüm ilden"], ["hepsi", "Üç ilden"]])}</div>
+      ${scopes().length > 2 ? seg("aday", [["kopru", "Köprüsünden"], ["il", "Tüm ilden"], ["hepsi", "Üç ilden"]].filter(x => scopes().some(y => y[0] === x[0]))) : ""}</div>
       <button class="btn ghost sm" data-close>Kapat</button></div>
     ${c.length ? `<ul class="cands">${c.map(({ p, same }) => `<li>
       <div><strong>${esc(p.ad)}</strong> ${same ? `<span class="chip ok">aynı ilçe</span>` : ""}${placedIn(p.id, pid) ? ` <span class="chip warn">başka bir projede</span>` : ""}
@@ -303,16 +303,19 @@ function vTeam() {
 }
 
 // ---------- Başvurular ----------
+// Seçilen proje başka bir köprüdeyse adı herkese açık vitrinden alınır
+const wantedTitle = p => { const k = p.istenen_proje && byId(p.istenen_proje), v = p.istenen_proje && (V.list || []).find(x => x.id === p.istenen_proje);
+  return k ? `${k.vitrin_baslik || String(k.konu || "").slice(0, 90)} (${k.ad})` : v ? `${titleOf(v)} (${v.ilce})` : ""; };
 function vApplications() {
   const list = pending().sort((a, b) => b.created_at.localeCompare(a.created_at));
-  return `<div class="team-top"><div><p class="hint">Başvuru bağlantısı: <a href="#basvuru" class="copylink" data-act="copylink">${esc(location.origin + location.pathname)}#basvuru</a></p></div></div>
+  return `<div class="team-top"><div><p class="hint">Başvuru bağlantısı: <button type="button" class="linklike" data-act="copylink" title="Kopyalamak için basın">${esc(location.origin + location.pathname)}#basvuru</button></p></div></div>
     ${list.length ? `<ul class="apps">${list.map(p => `<li style="--c:${lineColor(p)}">
       <div><span class="chip">${esc(p.kademe)}</span> <span class="chip ${p.tur === "kurucu" ? "gold" : ""}">${p.tur === "kurucu" ? "Proje kurmak istiyor" : "Katılmak istiyor"}</span>${p.tema ? ` <span class="chip theme">${esc(themeName(p.tema))}</span>` : ""}
       ${p.basvuru_durum === "eksik" ? ` <span class="chip warn">Eksik bilgi istendi</span>` : ""}${!p.ilk_temas_at ? ` <span class="chip plain">henüz aranmadı</span>` : ""}
       <h3>${esc(p.ad)}</h3><p class="muted">${esc(p.okul)}, ${esc(p.ilce)} / ${esc(p.il)}. ${esc(p.brans || "")}. ${expTxt(p.deneyim)}. Telefon: ${tel(p.tel)}${p.eposta ? `. E-posta: ${esc(p.eposta)}` : ""}</p>
       ${p.esep ? `<p class="muted">ESEP: ${esc(label(ESEP_STATES, p.esep))}${p.tur === "kurucu" && details(p) ? `. ${details(p)}` : ""}</p>` : ""}
-      ${p.istenen_proje && byId(p.istenen_proje) ? `<p class="p-matched">Vitrinden seçtiği proje: ${esc(byId(p.istenen_proje).vitrin_baslik || String(byId(p.istenen_proje).konu || "").slice(0, 90))} (${esc(byId(p.istenen_proje).ad)}). Onayladığınızda bu projeye önerilir.</p>` : ""}
-      ${p.takip_kodu ? `<p class="muted">Başvuru kodu: ${esc(p.takip_kodu.slice(0, 4))}-${esc(p.takip_kodu.slice(4))}</p>` : ""}
+      ${wantedTitle(p) ? `<p class="p-matched">Vitrinden seçtiği proje: ${esc(wantedTitle(p))}. Onayladığınızda bu projeye önerilir.</p>` : ""}
+      ${p.kaynak !== "form" ? "" : p._kod ? `<p class="muted">Başvuru kodu: <b>${esc(p._kod.slice(0, 4))}-${esc(p._kod.slice(4))}</b></p>` : `<p><button type="button" class="linklike" data-kod="${esc(p.id)}">Başvuru kodunu göster</button></p>`}
       ${p.durum_notu ? `<p><b>Not:</b> ${esc(p.durum_notu)}</p>` : ""}
       ${p.konu ? `<p>${esc(p.konu)}</p>` : ""}</div>
       <div class="row"><button class="btn primary sm" data-approve="${esc(p.id)}">Onayla</button>
@@ -331,9 +334,9 @@ function vAdmin() {
   const order = p => p.rol === "beklemede" ? 0 : p.rol === "reddedildi" ? 2 : 1;
   const none = units().filter(u => !D.profiles.some(p => ["temsilci", "koordinator", "yonetici"].includes(p.rol) && p.birim === u.key));
   const wait = D.profiles.filter(p => p.rol === "beklemede").length;
-  return `<p class="notice ${wait ? "wait" : ""}">${wait ? `<b>${wait} hesap onay bekliyor.</b> Kişiyi tanıyorsanız durumunu seçin.` : "Onay bekleyen hesap yok."} Temsilci kendi işlerini yürütür, il koordinatörü ayrıca il panelini görür, yönetici hesapları ve ayarları da yönetir.</p>
+  return `<p class="notice ${wait ? "wait" : ""}">${wait ? `<b>${wait} hesap onay bekliyor.</b> Kişiyi tanıyorsanız durumunu seçin.` : "Onay bekleyen hesap yok."} Temsilci yalnızca kendi köprüsünü, il koordinatörü ilini, yönetici herkesi görür. Yanlış seçilen temsilciliği buradan düzeltebilirsiniz.</p>
     <div class="table-wrap kart"><table><thead><tr><th>Temsilci</th><th>Temsilcilik</th><th>Kayıt</th><th>Durum</th></tr></thead><tbody>
-    ${[...D.profiles].sort((a, b) => order(a) - order(b) || trCmp(a.ad || "", b.ad || "")).map(p => `<tr class="${p.rol === "beklemede" ? "bekler" : ""}"><td data-l="Temsilci"><strong>${esc(p.ad || "")}</strong><br><span class="muted">${esc(p.email)}</span></td><td data-l="Temsilcilik">${esc(p.birim || "")}</td>
+    ${[...D.profiles].sort((a, b) => order(a) - order(b) || trCmp(a.ad || "", b.ad || "")).map(p => `<tr class="${p.rol === "beklemede" ? "bekler" : ""}"><td data-l="Temsilci"><strong>${esc(p.ad || "")}</strong><br><span class="muted">${esc(p.email)}</span></td><td data-l="Temsilcilik"><select data-birim="${esc(p.user_id)}" aria-label="Temsilcilik">${p.birim ? "" : `<option value="">Seçilmedi</option>`}${birimOptions(p.birim || "")}</select></td>
       <td data-l="Kayıt">${new Date(p.created_at).toLocaleDateString("tr-TR")}</td>
       <td data-l="Durum">${p.user_id === D.session.user.id ? "Siz (yönetici)" : `<select data-role="${esc(p.user_id)}" aria-label="Durum">${roles.map(([v, t]) =>
         `<option value="${v}" ${p.rol === v ? "selected" : ""}>${t}</option>`).join("")}</select>`}</td></tr>`).join("")}

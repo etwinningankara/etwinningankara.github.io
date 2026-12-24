@@ -1,4 +1,4 @@
-import { sb, D, bridgeReps, slotsOf, finalSlot, voteOf } from "./store.js";
+import { sb, D, bridgeReps, slotsOf, finalSlot, voteOf, trDate } from "./store.js";
 import { M, newDraft, longTxt } from "./views-meet.js";
 import { BRIDGES } from "./config.js";
 
@@ -13,14 +13,14 @@ export async function meetClick(d, toast) {
   if (d.slotAdd !== undefined) {
     const k = `${M.draft.date}T${M.draft.time}`;
     if (!M.draft.date || !M.draft.time) { toast("Önce tarih ve saat seçin", true); return true; }
-    if (new Date(k) < new Date()) { toast("Geçmiş bir saat eklenemez", true); return true; }
+    if (trDate(k) < new Date()) { toast("Geçmiş bir saat eklenemez", true); return true; }
     if (!M.draft.slots.includes(k)) addSlot(k, toast);
     return true;
   }
   if (d.slotToggle) {
     const k = d.slotToggle, i = M.draft.slots.indexOf(k);
     if (i >= 0) M.draft.slots.splice(i, 1);
-    else if (new Date(k) < new Date()) toast("Geçmiş bir saat eklenemez", true);
+    else if (trDate(k) < new Date()) toast("Geçmiş bir saat eklenemez", true);
     else addSlot(k, toast);
     return true;
   }
@@ -70,7 +70,7 @@ export async function submitMeeting() {
     duration_min: +d.duration, created_by: D.session.user.id,
   }).select().single();
   if (error) throw error;
-  const rows = d.slots.map(k => ({ meeting_id: data.id, starts_at: new Date(k).toISOString() }));
+  const rows = d.slots.map(k => ({ meeting_id: data.id, starts_at: trDate(k).toISOString() }));
   const res = await sb.from("meeting_slots").insert(rows).select();
   if (res.error) { await sb.from("meetings").delete().eq("id", data.id); throw res.error; }
   D.meetings.unshift(data); D.slots.push(...res.data);

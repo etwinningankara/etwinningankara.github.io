@@ -1,12 +1,13 @@
 import { BRIDGES, LINE_COLORS, OTHER_CITIES } from "./config.js";
 import {
-  D, esc, unitName, myUnit, isAdmin, bridgeReps, meetingForUnit, slotsOf, voteOf, slotScore, finalSlot, nextBridgeMeeting,
+  D, esc, unitName, myUnit, isAdmin, bridgeReps, meetingForUnit, slotsOf, voteOf, slotScore, finalSlot, nextBridgeMeeting, TZ, trDate,
 } from "./store.js";
 
 // Planlayıcı durumu: liste kapsamı ve yeni toplantı taslağı
 export const M = { scope: "kopru", open: false, draft: null };
 
-const fmt = (iso, o) => new Date(iso).toLocaleString("tr-TR", o);
+const fmt = (iso, o) => trDate(iso).toLocaleString("tr-TR", { ...o, timeZone: TZ });
+const dayKey = d => new Date(d).toLocaleDateString("en-CA", { timeZone: TZ }); // yyyy-aa-gg, Türkiye saatiyle
 export const dayName = iso => fmt(iso, { weekday: "long" });
 export const dateTxt = iso => fmt(iso, { day: "numeric", month: "long" });
 export const timeTxt = iso => fmt(iso, { hour: "2-digit", minute: "2-digit" });
@@ -17,7 +18,7 @@ const repName = uid => { const p = D.profiles.find(x => x.user_id === uid); retu
 const owns = m => m.created_by === D.session.user.id || isAdmin();
 
 export function countdown(iso) {
-  const day = d => new Date(new Date(d).toDateString()).getTime();
+  const day = d => Date.parse(dayKey(d));
   const n = Math.round((day(iso) - day(Date.now())) / 864e5);
   if (new Date(iso) < new Date() && n <= 0) return n === 0 ? "bugün yapıldı" : "yapıldı";
   return n === 0 ? "bugün" : n === 1 ? "yarın" : `${n} gün sonra`;
@@ -28,14 +29,14 @@ export function meetingStatus(u) {
   if (u.bridge === null) return "";
   const next = nextBridgeMeeting(u.bridge);
   if (next) { const s = finalSlot(next);
-    return `<a href="#" class="meet-pill done" data-goto="toplanti"><b>Köprü toplantısı:</b> ${esc(longTxt(s.starts_at))} <span>${countdown(s.starts_at)}</span></a>`; }
+    return `<button type="button" class="meet-pill done" data-goto="toplanti"><b>Köprü toplantısı:</b> ${esc(longTxt(s.starts_at))} <span>${countdown(s.starts_at)}</span></button>`; }
   const poll = D.meetings.find(m => m.bridge === u.bridge && !m.final_slot);
   if (poll) {
     const reps = bridgeReps(u.bridge), sids = slotsOf(poll.id).map(s => s.id);
     const voted = reps.filter(r => D.votes.some(v => v.user_id === r.user_id && sids.includes(v.slot_id))).length;
-    return `<a href="#" class="meet-pill poll" data-goto="toplanti"><b>Toplantı saati oylanıyor:</b> ${voted}/${reps.length} temsilci oy verdi</a>`;
+    return `<button type="button" class="meet-pill poll" data-goto="toplanti"><b>Toplantı saati oylanıyor:</b> ${voted}/${reps.length} temsilci oy verdi</button>`;
   }
-  return `<a href="#" class="meet-pill none" data-goto="toplanti-yeni"><b>Köprü toplantısı planlanmadı.</b> Aday saatleri belirleyin</a>`;
+  return `<button type="button" class="meet-pill none" data-goto="toplanti-yeni"><b>Köprü toplantısı planlanmadı.</b> Aday saatleri belirleyin</button>`;
 }
 
 export function vMeetings() {
@@ -106,8 +107,7 @@ function meetingBlock(m) {
 const QUICK = ["10:00", "13:00", "15:30", "17:30", "19:00", "20:30"];
 export function newDraft() {
   const u = myUnit();
-  const d = new Date(Date.now() + 864e5);
-  const iso = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const iso = dayKey(Date.now() + 864e5);
   return { title: u.bridge !== null ? `${BRIDGES[u.bridge].map(unitName).join(", ")} mentör toplantısı` : `${u.il} mentör toplantısı`,
     bridge: u.bridge, il: u.bridge === null ? u.il : null, place: "", duration: 60, agenda: "Mentör ekiplerinin tanışması\nKurucu adaylarının belirlenmesi\nOrtak proje fikirleri", date: iso, time: "15:30", slots: [] };
 }
@@ -131,10 +131,10 @@ function vMeetingForm() {
           <input type="time" data-draft="time" value="${esc(d.time)}" aria-label="Saat" step="900">
           <button type="button" class="btn ghost sm" data-slot-add>Saati ekle</button></div>
         <div class="quick">${d.date ? QUICK.map(t => { const k = `${d.date}T${t}`; const on = d.slots.includes(k);
-          return `<button type="button" class="qt" data-slot-toggle="${k}" aria-pressed="${on}">${t}</button>`; }).join("") : ""}
-          <span class="muted">${d.date ? esc(new Date(d.date + "T12:00").toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" })) + " için hızlı seçim" : ""}</span></div>
+          return `<button type="button" class="qt" data-slot-toggle="${esc(k)}" aria-pressed="${on}">${t}</button>`; }).join("") : ""}
+          <span class="muted">${d.date ? esc(fmt(d.date + "T12:00", { weekday: "long", day: "numeric", month: "long" })) + " için hızlı seçim" : ""}</span></div>
         ${sorted.length ? `<ul class="slot-list">${sorted.map(k => `<li><span><b>${esc(dayName(k))}</b> ${esc(dateTxt(k))}, ${esc(timeTxt(k))}</span>
-          <button type="button" class="x" data-slot-toggle="${k}" aria-label="${esc(longTxt(k))} saatini kaldır">✕</button></li>`).join("")}</ul>`
+          <button type="button" class="x" data-slot-toggle="${esc(k)}" aria-label="${esc(longTxt(k))} saatini kaldır">✕</button></li>`).join("")}</ul>`
           : `<p class="hint">En az iki aday saat ekleyin. Farklı günler seçmek katılımı artırır.</p>`}
       </fieldset>
       <button class="btn primary" type="submit" ${d.slots.length ? "" : "disabled"}>Oylamayı başlat</button>

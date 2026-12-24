@@ -1,5 +1,5 @@
 // İl paneli: köprülerin karşılaştırması, bekleyen işler, göstergeler, eğitim takvimi, veri talepleri, aylık rapor
-import { D, esc, isAdmin, units, inUnit, unitName, founders, teachers, pending, seats, activeReps, nextBridgeMeeting, byId, trCmp } from "./store.js";
+import { D, esc, isAdmin, units, inUnit, unitName, founders, teachers, pending, seats, activeReps, nextBridgeMeeting, byId, trCmp, visibleUnits } from "./store.js";
 import { SUPABASE_URL, BRIDGES, OTHER_CITIES, STAGES, MATCH_STATES } from "./config.js";
 import { board } from "./ui.js";
 import { eventCard, upcoming } from "./views-destek.js";
@@ -12,7 +12,8 @@ const accepted = m => m.durum === "kabul" || m.durum === "esepte";
 export function rows() {
   const groups = [...BRIDGES.map((b, i) => ({ ad: `Köprü ${i + 1}`, alt: b.map(unitName).join(", "), i, us: units().filter(u => u.bridge === i) })),
     ...OTHER_CITIES.map(c => ({ ad: c, alt: "İl temsilciliği", i: null, us: units().filter(u => u.key === c) }))];
-  return groups.map(g => {
+  const mine = new Set(visibleUnits().map(u => u.key));
+  return groups.filter(g => g.us.some(u => mine.has(u.key))).map(g => {
     const inG = p => g.us.some(u => inUnit(p, u));
     const f = founders().filter(inG), t = teachers().filter(inG);
     const reps = activeReps().filter(r => g.us.some(u => u.key === r.birim)).length;
@@ -38,7 +39,7 @@ export function indicators() {
     matches: MATCH_STATES.map(([k, t]) => [t, D.matches.filter(m => m.durum === k).length]),
   };
 }
-const silent = () => units().flatMap(u => u.ilceler || []).filter(i => !D.people.some(p => p.il === "Ankara" && p.ilce === i)).sort(trCmp);
+const silent = () => visibleUnits().flatMap(u => u.ilceler || []).filter(i => !D.people.some(p => p.il === "Ankara" && p.ilce === i)).sort(trCmp);
 const num = n => n.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
 
 const state = x => !x.f ? ["warn", "Kurucu aranıyor"] : x.left < x.wait ? ["gold", "Yer yetmiyor"] : ["ok", "Yeterli"];
@@ -112,9 +113,10 @@ export function vIl() {
 const adminParts = reqs => `${vSources()}${vMail()}
     <section class="msec" id="ilVeri"><h3>Kişisel veri talepleri <span class="n">${reqs.length}</span></h3>
       ${reqs.length ? `<ul class="apps">${reqs.map(q => `<li style="--c:#B3261E"><div><span class="chip">${{ silme: "Silme", duzeltme: "Düzeltme", bilgi: "Bilgi" }[q.tur] || ""}</span><h3>${esc(q.ad)}</h3>
-        <p class="muted">Telefon: ${esc(q.tel)}. ${new Date(q.created_at).toLocaleDateString("tr-TR")}</p>${q.aciklama ? `<p>${esc(q.aciklama)}</p>` : ""}
+        <p class="muted">Telefon: ${esc(q.tel)}. ${new Date(q.created_at).toLocaleDateString("tr-TR")}</p>
+        <p>${q.kod_dogru ? `<span class="chip ok">Başvuru koduyla doğrulandı</span>` : `<span class="chip warn">Kimlik doğrulanmadı</span> Kayıtlı numarayı arayıp talebi teyit edin.`}</p>${q.aciklama ? `<p>${esc(q.aciklama)}</p>` : ""}
         ${matching(q).map(p => `<p class="p-matched">Eşleşen kayıt: ${esc(p.ad)}, ${esc(p.okul)}, ${esc(p.ilce)}</p>`).join("") || `<p class="muted">Bu telefonla kayıt bulunamadı.</p>`}</div>
-        <div class="row">${q.tur === "silme" ? matching(q).map(p => `<button class="btn ghost sm danger" data-delete="${esc(p.id)}">Kaydı sil</button>`).join("") : ""}<button class="btn primary sm" data-request-done="${esc(q.id)}">Tamamlandı</button></div></li>`).join("")}</ul>` : `<p class="muted">Bekleyen talep yok.</p>`}</section>`;
+        <div class="row">${q.tur === "silme" ? matching(q).map(p => `<button class="btn ghost sm danger" data-delete="${esc(p.id)}" data-teyit="${q.kod_dogru ? 1 : 0}">Kaydı sil</button>`).join("") : ""}<button class="btn primary sm" data-request-done="${esc(q.id)}">Tamamlandı</button></div></li>`).join("")}</ul>` : `<p class="muted">Bekleyen talep yok.</p>`}</section>`;
 // Yeni başvuru postası: Google Apps Script üzerinden, yöneticinin Gmail hesabından gider
 const randKey = () => [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, "0")).join("");
 let draftKey = "";
@@ -124,14 +126,23 @@ const ANAHTAR = "${mailKey()}";
 const SITE = "${location.origin + location.pathname}";
 const DOGRULA = "${SUPABASE_URL}/auth/v1/verify";
 
+const HESAP_TURLERI = ["signup", "invite", "magiclink", "recovery", "email_change", "email"];
+
 function doPost(e) {
-  const v = JSON.parse(e.postData.contents);
-  if (v.anahtar !== ANAHTAR) return ContentService.createTextOutput("yetkisiz");
+  try { return ContentService.createTextOutput(gonder(JSON.parse(e.postData.contents))); }
+  catch (hata) { console.error(hata); return ContentService.createTextOutput("hata"); }
+}
+
+function gonder(v) {
+  if (!v || v.anahtar !== ANAHTAR) return "yetkisiz";
+  const alicilar = (Array.isArray(v.alicilar) ? v.alicilar : []).filter(function (a) { return /^[^\\s@,;]+@[^\\s@,;]+\\.[^\\s@,;]+$/.test(a); });
+  if (!alicilar.length || alicilar.length > 10) return "alici hatali";
   let konu, metin;
   if (v.deneme) {
     konu = "Deneme: Destek Köprüsü";
     metin = "E-posta gönderimi çalışıyor.";
   } else if (v.hesap) {
+    if (HESAP_TURLERI.indexOf(v.hesap) < 0 || !v.jeton) return "tur hatali";
     const yenileme = v.hesap === "recovery";
     const link = DOGRULA + "?token=" + encodeURIComponent(v.jeton) + "&type=" + v.hesap + "&redirect_to=" + encodeURIComponent(v.donus || SITE);
     konu = yenileme ? "Destek Köprüsü: şifrenizi yenileyin" : "Destek Köprüsü: e-posta adresinizi doğrulayın";
@@ -142,8 +153,8 @@ function doPost(e) {
     metin = v.ilce + " (" + v.il + ") ilçesinden " + v.kademe + " kademesinde bir öğretmen " + v.tur + " için başvurdu.\\n"
       + "Bekleyen başvuru: " + v.bekleyen + "\\n\\nİncelemek için giriş yapın: " + SITE + "#giris";
   }
-  MailApp.sendEmail({ to: v.alicilar.join(","), subject: konu, body: metin, name: "eTwinning Destek Köprüsü" });
-  return ContentService.createTextOutput("tamam");
+  MailApp.sendEmail({ to: alicilar.join(","), subject: konu, body: metin, name: "eTwinning Destek Köprüsü" });
+  return "tamam";
 }
 
 // Kurulumda bir kez çalıştırın: Google izin ister, size bir deneme postası gelir
@@ -155,21 +166,24 @@ const vSources = () => `<section class="msec" id="ilKaynak"><h3>Videolar ve iyi 
   ${D.sources.length ? `<ul class="res-list">${D.sources.map(k => resCard(k, `<button class="btn ghost sm danger" data-source-del="${esc(k.id)}">Sil</button>`)).join("")}</ul>` : ""}
   <details class="add"><summary>Kaynak ekle</summary><form id="sourceForm" class="stack">
     <div class="two"><label>Tür<select name="tur"><option value="video">Video</option><option value="ornek">İyi örnek proje</option></select></label><label>Başlık<input name="baslik" required minlength="3" maxlength="140"></label></div>
-    <label>Açıklama<textarea name="aciklama" rows="2" maxlength="600"></textarea></label><label>Bağlantı<input name="baglanti" type="url" maxlength="400" placeholder="https://"></label>
+    <label>Açıklama<textarea name="aciklama" rows="2" maxlength="600"></textarea></label><label>Bağlantı<input name="baglanti" type="url" required pattern="https://.*" maxlength="400" placeholder="https://"></label>
     <button class="btn primary" type="submit">Ekle</button></form></details></section>`;
 const HOOKS = `https://supabase.com/dashboard/project/${SUPABASE_URL.split("//")[1].split(".")[0]}/auth/hooks`;
 const vMail = () => `<section class="msec" id="ilPosta"><h3>E-posta gönderimi <span class="chip ${D.settings?.bildirim_url ? "ok" : "warn"}">${D.settings?.bildirim_url ? "adres kayıtlı" : "kurulmadı"}</span></h3>
   <p class="muted">Yeni başvuru bildirimi, temsilci hesabı doğrulama ve şifre yenileme postaları Gmail hesabınızdan gider. Uygulama şifresi gerekmez.</p>
   <details class="add" ${D.settings?.bildirim_url ? "" : "open"}><summary>Kurulum</summary>
-  <h4>1. Google betiği</h4><ol class="plain setup"><li><a href="https://script.google.com/create" target="_blank" rel="noopener">Yeni bir Apps Script projesi</a> açın, içindeki kodu silin.</li>
+  <h4>1. Google betiği</h4><ol class="plain setup"><li><a href="https://script.google.com/create" target="_blank" rel="noopener noreferrer">Yeni bir Apps Script projesi</a> açın, içindeki kodu silin.</li>
     <li><button type="button" class="btn ghost sm" data-act="copyscript">Kodu kopyala</button> düğmesine basıp yapıştırın ve kaydedin. Kodda gizli anahtar var, kimseyle paylaşmayın.</li>
     <li>Üstteki listeden <b>izinVer</b> işlevini seçip <b>Çalıştır</b>'a basın, izin verin. Size kısa bir posta gelir.</li>
     <li><b>Dağıt → Yeni dağıtım → Web uygulaması</b> seçin. Yürüten: <b>Ben</b>, erişim: <b>Herkes</b>. Çıkan <b>/exec</b> ile biten adresi kopyalayın.</li></ol>
   <h4>2. Adresi kaydedin</h4>
   <form id="settingsForm" class="stack"><label>Web uygulaması adresi<input name="url" type="url" value="${esc(D.settings?.bildirim_url || "")}" placeholder="https://script.google.com/macros/s/…/exec"></label>
     <div class="row"><button class="btn primary" type="submit">Kaydet</button>${D.settings?.bildirim_url ? `<button type="button" class="btn ghost" data-act="testmail">Bana deneme postası gönder</button>` : ""}</div></form>
-  <h4>3. Hesap postalarını bağlayın</h4><ol class="plain setup"><li>Deneme postası geldiyse <a href="${HOOKS}" target="_blank" rel="noopener">Supabase'de Auth Hooks</a> sayfasını açın.</li>
-    <li><b>Send Email</b> kancasını ekleyin; tür <b>Postgres</b>, şema <b>public</b>, işlev <b>hesap_postasi</b>. Kaydedip etkinleştirin.</li></ol></details></section>`;
+  <h4>3. Hesap postalarını bağlayın</h4><ol class="plain setup"><li>Deneme postası geldiyse <a href="${HOOKS}" target="_blank" rel="noopener noreferrer">Supabase'de Auth Hooks</a> sayfasını açın.</li>
+    <li><b>Send Email</b> kancasını ekleyin; tür <b>Postgres</b>, şema <b>public</b>, işlev <b>hesap_postasi</b>. Kaydedip etkinleştirin.</li></ol>
+  ${D.settings?.bildirim_url ? `<h4>Kodu ya da gizli anahtarı yenilemek</h4><ol class="plain setup"><li>Yalnızca anahtarın başkasının eline geçtiğini düşünüyorsanız <button type="button" class="btn ghost sm danger" data-act="newkey">Anahtarı yenile</button> düğmesine basın.</li>
+    <li>Kodu yeniden kopyalayıp <b>aynı</b> Apps Script projesindeki kodun yerine yapıştırın ve kaydedin.</li>
+    <li><b>Dağıt → Dağıtımları yönet → kalem → Sürüm: Yeni sürüm → Dağıt</b>. Adres değişmez. Bu adıma kadar posta gitmez.</li></ol>` : ""}</details></section>`;
 
 const last10 = t => String(t || "").replace(/\D/g, "").slice(-10);
 const matching = q => D.people.filter(p => last10(p.tel) && last10(p.tel) === last10(q.tel));

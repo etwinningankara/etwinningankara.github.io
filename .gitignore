@@ -1,2 +1,7 @@
-.claude-flow/
+.env*
+*.sql
+*.bak
+*.key
+*.pem
+node_modules/
 .DS_Store

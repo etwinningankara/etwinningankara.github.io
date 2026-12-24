@@ -18,10 +18,14 @@ export function formatTel(el) {
 }
 
 const isFounder = form => form.querySelector('[name="tur"]:checked')?.value === "kurucu";
-const ankaraIlceleri = form => [...(form.querySelector("#ilceList")?.options || [])].map(o => o.value.toLocaleLowerCase("tr"));
+// Herkese açık görünebilecek metinlerde telefon ya da e-posta olmamalı
+const CONTACT = /@|(^|\D)(\+?90|0)?[ .-]?5\d{2}[ .-]?\d{3}[ .-]?\d{2}[ .-]?\d{2}(\D|$)/;
+const PUBLIC_MSG = "Bu metin herkese açık vitrinde görünebilir. Telefon ve e-postayı çıkarın.";
 
 function message(el) {
   const form = el.form, v = el.type === "checkbox" ? el.checked : el.value.trim();
+  if (["konu", "vitrin_baslik", "vitrin_metin"].includes(el.name) && CONTACT.test(v)) return PUBLIC_MSG;
+  if (form.id === "projectForm") return el.name === "konu" && v && v.length < 10 ? "Projenin konusunu biraz daha açık yazın." : "";
   if (el.hasAttribute("data-founder-required") && form.id === "applyForm" && !isFounder(form)) return "";
   switch (el.name) {
     case "ad":
@@ -35,12 +39,7 @@ function message(el) {
       return /^05\d{9}$/.test(d) ? "" : "Cep telefonunu 05xx xxx xx xx biçiminde yazın.";
     }
     case "il": return v.length >= 2 ? "" : "İl adını yazın.";
-    case "ilce": {
-      if (v.length < 2) return "İlçenizi yazın.";
-      const il = form.elements.il?.value.trim().toLocaleLowerCase("tr");
-      if (il === "ankara" && !ankaraIlceleri(form).includes(v.toLocaleLowerCase("tr"))) return "Ankara'daki ilçelerden birini listeden seçin.";
-      return "";
-    }
+    case "ilce": return v ? "" : "İlçenizi listeden seçin.";
     case "okul": return v.length >= 3 ? "" : "Okulunuzun adını yazın.";
     case "brans": return v.length >= 2 ? "" : "Branşınızı yazın.";
     case "esep": return v ? "" : "ESEP üyelik durumunuzu seçin.";
@@ -48,7 +47,12 @@ function message(el) {
     case "konu":
       if (!v) return "Projenizin konusunu yazın.";
       return v.length >= 20 ? "" : `Projenizi biraz daha anlatın (en az 20 karakter, şu an ${v.length}).`;
-    case "onay": return v ? "" : "Başvurunun iletilmesi için bu onay gerekli.";
+    case "aydinlatma": return v ? "" : "Aydınlatma metnini okuduğunuzu işaretleyin.";
+    case "riza": return v ? "" : "Başvurunuzu temsilcilere iletebilmemiz için bu onay gerekli.";
+    case "kod": { const n = v.replace(/[^A-Za-z0-9]/g, "").length;
+      if (!v) return form.id === "durumForm" ? "Başvuru kodunuzu yazın." : "";
+      return n === 8 ? "" : "Başvuru kodu 8 harf ve rakamdan oluşur (örnek: ABCD-2345)."; }
+    case "son4": return /^\d{4}$/.test(v) ? "" : "Telefonunuzun son dört rakamını yazın.";
     case "eposta": case "email":
       if (!v) return "E-posta adresinizi yazın.";
       return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? "" : "Geçerli bir e-posta adresi yazın (örnek: ad@okul.k12.tr).";
@@ -111,4 +115,4 @@ export function onFieldInput(el) {
   if (el.getAttribute("aria-invalid") === "true" || el.classList.contains("valid")) checkField(el);
 }
 
-export const validated = form => form && ["applyForm", "authForm", "verifyForm", "kvkkForm"].includes(form.id);
+export const validated = form => form && ["applyForm", "authForm", "verifyForm", "kvkkForm", "projectForm", "durumForm"].includes(form.id);
